@@ -22,13 +22,45 @@ const store = createStore({
 
 const client = new WaClient({ store, sessionId: process.env.SESSION_ID || 'ping-bot' }, logger);
 
-// Official Zapo pairing-code flow: request a code when pairing is required.
-client.on('auth_pairing_required', async () => {
+// Pairing-code flow: request a phone code once Zapo reaches the active QR stage.
+let pairingRequestInFlight = false;
+let pairingCodeShown = false;
+
+async function requestPhonePairingCode(source) {
+  if (pairingRequestInFlight || pairingCodeShown) return;
+  pairingRequestInFlight = true;
+  console.log('[AUTH] Requesting phone pairing code from:', source);
   try {
     const code = await client.auth.requestPairingCode(phoneNumber);
-    console.log('\nPAIRING CODE:', code.match(/.{1,4}/g)?.join('-'), '\n');
+    if (!code) throw new Error('Zapo returned an empty pairing code');
+    pairingCodeShown = true;
+    console.log('\n================================');
+    console.log('PAIRING CODE:', code.match(/.{1,4}/g)?.join('-') ?? code);
+    console.log('================================\n');
   } catch (error) {
     console.error('[PAIRING ERROR]', error);
+  } finally {
+    pairingRequestInFlight = false;
+  }
+}
+
+client.on('auth_pairing_required', () => {
+  console.log('[AUTH] auth_pairing_required received');
+  void requestPhonePairingCode('auth_pairing_required');
+});
+
+client.on('auth_qr', () => {
+  console.log('[AUTH] auth_qr received');
+  void requestPhonePairingCode('auth_qr');
+});
+
+client.on('auth_pairing_code', ({ code }) => {
+  console.log('[AUTH] auth_pairing_code received');
+  if (!pairingCodeShown && code) {
+    pairingCodeShown = true;
+    console.log('\n================================');
+    console.log('PAIRING CODE:', code.match(/.{1,4}/g)?.join('-') ?? code);
+    console.log('================================\n');
   }
 });
 
