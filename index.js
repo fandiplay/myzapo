@@ -1,7 +1,27 @@
 import 'dotenv/config';
+import WebSocket from 'ws';
 import { mkdir } from 'node:fs/promises';
 import { ConsoleLogger, createStore, unwrapMessage, WaClient } from 'zapo-js';
 import { createSqliteStore } from '@zapo-js/store-sqlite';
+
+// Termux Node's built-in WebSocket can fail without exposing the underlying
+// socket error. Zapo reads globalThis.WebSocket when WaClient is constructed.
+// Use the supported "ws" implementation on Termux and log its real errors.
+if (process.env.PREFIX?.includes('/com.termux/')) {
+  class TermuxWebSocket extends WebSocket {
+    constructor(url, protocols) {
+      super(url, protocols);
+      this.on('error', (error) => {
+        console.error(
+          `[WS DETAIL] ${url}: ${error.code || 'WS_ERROR'} ${error.message || String(error)}`
+        );
+      });
+    }
+  }
+
+  globalThis.WebSocket = TermuxWebSocket;
+  console.log('[TRANSPORT] Termux detected; using the ws WebSocket implementation.');
+}
 
 const digits = (value = '') => value.replace(/\D/g, '');
 const ownerNumber = digits(process.env.OWNER_NUMBER);
@@ -37,22 +57,25 @@ const store = createStore({
   }
 });
 
+// Keep the connection/auth setup aligned with Zapota's createZapoAdapter.
 const client = new WaClient(
   {
     store,
     sessionId: process.env.SESSION_ID || 'bot-pribadi',
     markOnlineOnConnect: true,
+    recoverFromClientTooOld: true,
     history: { enabled: false },
     addons: { autoDecrypt: true, persistAllSecrets: true }
   },
   new ConsoleLogger('info')
 );
 
-// Zapo meminta pairing code saat autentikasi baru diperlukan.
-// Tidak ada handler QR, jadi QR tidak ditampilkan.
+// Same one-request-on-demand pairing flow used by Zapota.
+// The QR event is only used as a signal to request a phone-number code;
+// no QR image is displayed.
 let pairingRequested = false;
 
-const requestPairingCode = async () => {
+const requestPairingCodeWhenNeeded = async () => {
   if (pairingRequested || client.getState().registered) return;
   pairingRequested = true;
 
@@ -64,13 +87,17 @@ const requestPairingCode = async () => {
   }
 };
 
-client.on('auth_pairing_required', requestPairingCode);
-client.on('auth_qr', requestPairingCode);
+client.on('auth_pairing_required', requestPairingCodeWhenNeeded);
+client.on('auth_qr', requestPairingCodeWhenNeeded);
 
 client.on('auth_pairing_code', ({ code }) => {
   console.log('\n================================');
   console.log('PAIRING CODE:', code);
   console.log('================================\n');
+});
+
+client.on('auth_pairing_error', (error) => {
+  console.error('[PAIRING ERROR]', error?.message || error);
 });
 
 client.on('auth_paired', ({ credentials }) => {
@@ -126,4 +153,11 @@ client.on('message', async (event) => {
 });
 
 console.log('[START] Menyalakan bot pribadi...');
-await client.connect();
+try {
+  await client.connect();
+} catch (error) {
+  // WaComms schedules its own reconnect attempts after a failed socket open.
+  // Catch the initial wait timeout so it does not become an uncaught crash.
+  console.error('[CONNECT WAIT]', error.message);
+  console.error('[INFO] Koneksi awal gagal; Zapo akan mencoba reconnect otomatis.');
+}
