@@ -1,0 +1,22 @@
+{
+  "name": "bot-pribadi",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@zapo-js/store-sqlite": "^1.3.0",
+    "better-sqlite3": "^13.2.0",
+    "dotenv": "^18.0.10",
+    "zapo-js": "^1.12.2"
+  },
+  "allowScripts": {
+    "zapo-js@1.12.2": true
+  }
+}
