@@ -6,9 +6,9 @@ Bot WhatsApp pribadi yang hanya membalas pesan dari nomor pemilik. Dibuat dengan
 
 - Login menggunakan pairing code (tanpa QR).
 - Sesi tersimpan di `session/auth.sqlite`.
-- Hanya chat pribadi dari `OWNER_NUMBER` yang diproses.
+- Hanya pesan pribadi yang dikirim oleh akun WhatsApp tertaut (`key.fromMe === true`) yang diproses.
 - Aturan awal: `halo`, `tes`, dan `ping`.
-- Pesan lain dan pesan dari nomor lain diabaikan.
+- Pesan masuk dari orang lain, grup, status, channel, dan teks di luar aturan diabaikan.
 - Termux memakai implementasi WebSocket `ws` agar error socket asli terlihat di log.
 
 ## Persyaratan
@@ -32,15 +32,14 @@ npm start
 Isi `.env`:
 
 ```env
-OWNER_NUMBER=628xxxxxxxxxx
 BOT_PHONE_NUMBER=628xxxxxxxxxx
 SESSION_ID=bot-pribadi
 ```
 
-- `OWNER_NUMBER`: nomor WhatsApp pemilik yang boleh mengirim perintah ke bot.
-- `BOT_PHONE_NUMBER`: nomor akun WhatsApp yang akan ditautkan sebagai bot.
+- `BOT_PHONE_NUMBER`: nomor WhatsApp milikmu sendiri yang akan ditautkan sebagai perangkat pendamping.
+- Bot mengenali pesan buatan akun tertaut dari `event.key.fromMe`, bukan dari `remoteJid`.
 - Gunakan format internasional tanpa tanda `+`, spasi, atau tanda baca.
-- Kedua nomor bisa berbeda. Untuk penggunaan normal, tautkan akun bot terpisah dan kirim pesan ke akun tersebut dari nomor pemilik.
+
 
 ## Pairing
 
@@ -80,5 +79,5 @@ Kunci adalah pesan yang dikenali (huruf besar/kecil diabaikan), nilai adalah bal
 ## Catatan keamanan
 
 - Jangan commit `.env`, `session/`, atau file SQLite.
-- Bot hanya memproses chat pribadi dari nomor `OWNER_NUMBER`.
+- Bot hanya memproses chat pribadi yang dikirim oleh akun WhatsApp tertaut (`fromMe === true`).
 - Jangan gunakan akun utama jika ingin memisahkan aktivitas bot dari percakapan pribadi.
