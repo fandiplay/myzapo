@@ -123,6 +123,11 @@ client.on('message', async (event) => {
     const key = event?.key;
     const jid = key?.remoteJid;
 
+    // Diagnostic: confirm Zapo emits the incoming message event before filtering.
+    console.log(
+      `[MESSAGE EVENT] fromMe=${String(key?.fromMe)} jid=${jid || 'unknown'}`
+    );
+
     // Pesan harus berasal dari nomor pemilik, bukan dari akun bot sendiri.
     if (!jid || key.fromMe !== false) return;
 
