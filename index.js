@@ -24,10 +24,11 @@ if (process.env.PREFIX?.includes('/com.termux/')) {
 }
 
 const digits = (value = '') => value.replace(/\D/g, '');
+const ownerNumber = digits(process.env.OWNER_NUMBER);
 const botPhoneNumber = digits(process.env.BOT_PHONE_NUMBER);
 
-if (!botPhoneNumber) {
-  console.error('Isi BOT_PHONE_NUMBER di file .env terlebih dahulu.');
+if (!ownerNumber || !botPhoneNumber) {
+  console.error('Isi OWNER_NUMBER dan BOT_PHONE_NUMBER di file .env terlebih dahulu.');
   process.exit(1);
 }
 
@@ -122,12 +123,22 @@ client.on('message', async (event) => {
     const key = event?.key;
     const jid = key?.remoteJid;
 
-    // Zapo: fromMe=true berarti pesan ditulis oleh akun WhatsApp yang tertaut.
-    // Pada pesan pribadi buatan sendiri, remoteJid adalah JID penerima, bukan nomor kita.
-    if (!jid || key.fromMe !== true) return;
+    // Pesan harus berasal dari nomor pemilik, bukan dari akun bot sendiri.
+    if (!jid || key.fromMe !== false) return;
 
-    // Tetap batasi ke chat pribadi; abaikan grup, status/broadcast, dan channel.
-    if (key.isGroup || key.isBroadcast || key.isNewsletter) return;
+    // Hanya chat pribadi. Abaikan grup, status/broadcast, dan channel.
+    if (
+      key.isGroup ||
+      key.isBroadcast ||
+      key.isNewsletter ||
+      jid.endsWith('@g.us') ||
+      jid === 'status@broadcast' ||
+      jid.endsWith('@newsletter')
+    ) return;
+
+    // Untuk chat pribadi, remoteJid adalah JID pengirim pesan masuk.
+    const sender = digits((key.participant || jid).split('@')[0]);
+    if (sender !== ownerNumber) return;
 
     const message = unwrapMessage(event.message || {});
     const text =
@@ -141,8 +152,9 @@ client.on('message', async (event) => {
     const reply = rules[command];
     if (!reply) return;
 
+    // Balas ke chat yang sama dengan pesan pemilik.
     await client.message.send(jid, reply);
-    console.log(`[REPLY] ${command} -> ${reply}`);
+    console.log(`[REPLY] ${sender}: ${command} -> ${reply}`);
   } catch (error) {
     console.error('[MESSAGE ERROR]', error);
   }
