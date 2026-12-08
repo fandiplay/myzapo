@@ -9,6 +9,7 @@ Bot WhatsApp pribadi yang hanya membalas pesan dari nomor pemilik. Dibuat dengan
 - Hanya chat pribadi dari `OWNER_NUMBER` yang diproses.
 - Aturan awal: `halo`, `tes`, dan `ping`.
 - Pesan lain dan pesan dari nomor lain diabaikan.
+- Termux memakai implementasi WebSocket `ws` agar error socket asli terlihat di log.
 
 ## Persyaratan
 
