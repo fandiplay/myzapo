@@ -24,11 +24,10 @@ if (process.env.PREFIX?.includes('/com.termux/')) {
 }
 
 const digits = (value = '') => value.replace(/\D/g, '');
-const ownerNumber = digits(process.env.OWNER_NUMBER);
 const botPhoneNumber = digits(process.env.BOT_PHONE_NUMBER);
 
-if (!ownerNumber || !botPhoneNumber) {
-  console.error('Isi OWNER_NUMBER dan BOT_PHONE_NUMBER di file .env terlebih dahulu.');
+if (!botPhoneNumber) {
+  console.error('Isi BOT_PHONE_NUMBER di file .env terlebih dahulu.');
   process.exit(1);
 }
 
@@ -120,18 +119,15 @@ const rules = {
 
 client.on('message', async (event) => {
   try {
-    const key = event.key;
+    const key = event?.key;
     const jid = key?.remoteJid;
 
-    // Abaikan pesan yang dikirim oleh akun bot sendiri.
-    if (!jid || key.fromMe) return;
+    // Zapo: fromMe=true berarti pesan ditulis oleh akun WhatsApp yang tertaut.
+    // Pada pesan pribadi buatan sendiri, remoteJid adalah JID penerima, bukan nomor kita.
+    if (!jid || key.fromMe !== true) return;
 
-    // Hanya chat pribadi, bukan grup/status/channel.
-    if (!jid.endsWith('@s.whatsapp.net')) return;
-
-    // Hanya nomor pemilik yang diizinkan.
-    const sender = digits(jid.split('@')[0]);
-    if (sender !== ownerNumber) return;
+    // Tetap batasi ke chat pribadi; abaikan grup, status/broadcast, dan channel.
+    if (key.isGroup || key.isBroadcast || key.isNewsletter) return;
 
     const message = unwrapMessage(event.message || {});
     const text =
