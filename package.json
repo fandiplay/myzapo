@@ -12,6 +12,7 @@
   "dependencies": {
     "@zapo-js/store-sqlite": "^1.3.0",
     "dotenv": "^18.0.10",
+    "ws": "^8.21.0",
     "zapo-js": "^1.12.2"
   },
   "allowScripts": {
