@@ -1,4 +1,9 @@
 import 'dotenv/config';
+import { mkdirSync } from 'node:fs';
+import WebSocket from 'ws';
+
+mkdirSync('.auth', { recursive: true });
+globalThis.WebSocket = WebSocket;
 import { createPinoLogger, createStore, WaClient } from 'zapo-js';
 import { createSqliteStore } from '@zapo-js/store-sqlite';
 
